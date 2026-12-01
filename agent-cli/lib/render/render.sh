@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 展示层：读取已准备的数据，不修改 token、缓存或日志统计。
-# 依赖 format.sh；输入为 parse_input / parse_transcript / prepare_usage / collect_git_info 的结果及 tools_mode。
+# 依赖 lib/format/format.sh；输入为 parse_input / parse_transcript / prepare_usage / collect_git_info 的结果及 tools_mode。
 
 format_tool_summary() {
     local tool_compact_str

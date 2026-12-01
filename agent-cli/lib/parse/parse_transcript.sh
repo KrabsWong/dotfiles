@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # parse_transcript <jq_program>: 读取 transcript_path、tools_mode 及输入阶段的默认值。
 # 设置 input_tokens、output_tokens、cache_read_tokens、workbuddy_usage、tool_calls、runtime、tool_names。
-# 日志发现和调用编排留在 Shell，聚合规则位于 transcript.jq。
+# 日志发现和调用编排留在 Shell，聚合规则位于 lib/jq/transcript.jq。
 
 parse_transcript() {
     local jq_program=$1 last_compact_ts subagents_dir agent_path jq_output

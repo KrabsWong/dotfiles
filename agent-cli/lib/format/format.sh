@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# lib/format.sh — 纯格式化工具函数，无副作用
+# lib/format/format.sh — 纯格式化工具函数，无副作用
 
 # 将秒数格式化为人类可读时间
 # 用法: format_duration <seconds>

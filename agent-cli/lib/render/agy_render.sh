@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # AGY 状态栏展示层：沿用 statusline.sh 的视觉样式与胶囊 UI 设定。
-# 依赖 lib/format.sh；仅定义函数，source 时无副作用。
+# 依赖 lib/format/format.sh；仅定义函数，source 时无副作用。
 
 # 将 AGY 模型 ID 或展示名规范化为紧凑标签（兼容 macOS Bash 3.2 与 BSD awk）
 # 用法: format_agy_model_name <raw> [compact=0|1]
@@ -117,6 +117,80 @@ format_agy_model_name() {
     }'
 }
 
+# 将模型 ID 或展示名格式化为完整名称，保留思考强度
+# 用法: format_agy_model_full_name <raw>
+format_agy_model_full_name() {
+    local raw=$1
+
+    if [ -z "$raw" ] || [ "$raw" = "null" ]; then
+        printf '%s' "agent"
+        return 0
+    fi
+
+    LC_ALL=C awk -v raw="$raw" '
+    function cap(w) {
+        return toupper(substr(w, 1, 1)) tolower(substr(w, 2))
+    }
+    function effort_label(e) {
+        e = tolower(e)
+        if (e == "xhigh" || e == "extra") return "Extra"
+        return cap(e)
+    }
+    BEGIN {
+        s = raw
+        gsub(/^[ \t]+|[ \t]+$/, "", s)
+        low = tolower(s)
+
+        if (s == "agent") {
+            print "agent"
+            exit
+        }
+
+        # stdin 的 display_name 通常已经是完整名称，直接保留
+        if (s ~ / / && s !~ /^[a-z0-9._-]+$/) {
+            print s
+            exit
+        }
+
+        if (match(low, /[ \t]*\(thinking\)[ \t]*$/)) {
+            s = substr(s, 1, RSTART - 1)
+            low = tolower(s)
+        }
+
+        effort = ""
+        if (match(low, /[ \t]*\((low|medium|high|xhigh|extra|max)\)[ \t]*$/)) {
+            effort = substr(low, RSTART + 1, RLENGTH - 2)
+            s = substr(s, 1, RSTART - 1)
+        } else if (match(low, /[-_](low|medium|high|xhigh|extra|max)[ \t]*$/)) {
+            effort = substr(low, RSTART + 1, RLENGTH - 1)
+            s = substr(s, 1, RSTART - 1)
+        }
+
+        gsub(/[-_]+/, " ", s)
+        n = split(s, parts, /[ \t]+/)
+        out = ""
+        prev_numeric = 0
+        for (i = 1; i <= n; i++) {
+            p = parts[i]
+            if (p == "") continue
+            if (tolower(p) == "tiered") continue
+            if (p ~ /^[0-9]+$/ && prev_numeric) {
+                out = out "." p
+                prev_numeric = 0
+            } else if (p ~ /^v?[0-9]+(\.[0-9]+)*$/) {
+                out = (out == "") ? p : out " " p
+                prev_numeric = 1
+            } else {
+                tok = cap(p)
+                out = (out == "") ? tok : out " " tok
+                prev_numeric = 0
+            }
+        }
+        if (effort != "") out = out " (" effort_label(effort) ")"
+        print out
+    }'
+}
+
 format_quota_reset() {
     local seconds=${1:-0}
     local total_minutes days hours minutes
@@ -148,17 +222,17 @@ format_quota_bucket() {
 
     [ -z "$rem" ] && return 0
 
-    pct=$(LC_ALL=C awk -v r="$rem" 'BEGIN { p = int(r * 100 + 0.5); if (p < 0) p = 0; if (p > 100) p = 100; printf "%d", p }')
-    if [ "$pct" -ge 50 ]; then
+    pct=$(LC_ALL=C awk -v r="$rem" 'BEGIN { p = r * 100; if (p < 0) p = 0; if (p > 100) p = 100; printf "%.2f", p }')
+    if LC_ALL=C awk -v p="$pct" 'BEGIN { exit !(p >= 50) }'; then
         color="\\033[0;32m"
-    elif [ "$pct" -ge 20 ]; then
+    elif LC_ALL=C awk -v p="$pct" 'BEGIN { exit !(p >= 20) }'; then
         color="\\033[0;33m"
     else
         color="\\033[0;31m"
     fi
 
     reset_fmt=""
-    if [ "$pct" -lt 100 ] && [ "${reset_sec:-0}" -gt 0 ] 2>/dev/null; then
+    if LC_ALL=C awk -v p="$pct" 'BEGIN { exit !(p < 100) }' && [ "${reset_sec:-0}" -gt 0 ] 2>/dev/null; then
         reset_fmt=$(format_quota_reset "$reset_sec")
         [ -n "$reset_fmt" ] && reset_fmt="\\033[0;90m(${reset_fmt})\\033[0m"
     fi
@@ -190,7 +264,8 @@ render_agy_quota() {
 format_agy_tool_summary() {
     local tool_compact_str
 
-    if [ "$tools_mode" = "full" ] && [ "${tool_calls:-0}" -gt 0 ] 2>/dev/null && [ -n "$tool_names" ]; then
+    if [ "$tools_mode" = "full" ] && [ "${tool_calls_known:-0}" -eq 1 ] &&
+       [ "${tool_calls:-0}" -gt 0 ] 2>/dev/null && [ -n "$tool_names" ]; then
         tool_compact_str=$(printf '%s\n' "$tool_names" | sort | uniq -c | sort -rn | awk -v times="×" '
         { gsub(/^ +/, ""); split($0, a, " "); c=a[1]; name=a[2]; counts[NR]=c; names[NR]=name; total++ }
         END {
@@ -234,31 +309,31 @@ format_agy_tool_summary() {
 }
 
 render_agy_model_badge() {
-    local badge_label p_short e_short raw_model
+    local badge_label p_full e_full raw_model
     local badge_bg badge_cap badge_fg badge_seed badge_emoji section_model
     local -a badge_emojis
 
     if [ "${is_orchestrator:-0}" -eq 1 ]; then
         if [ -n "$planner_model" ] && [ -n "$executor_model" ]; then
-            p_short=$(format_agy_model_name "$planner_model" 1)
-            e_short=$(format_agy_model_name "$executor_model" 1)
+            p_full=$(format_agy_model_full_name "$planner_model")
+            e_full=$(format_agy_model_full_name "$executor_model")
             if [ "$active_role" = "executor" ]; then
-                badge_label="${p_short}→⚡${e_short}"
+                badge_label="Orchestrator · Planner ${p_full} → ⚡Executor ${e_full}"
             else
-                badge_label="◆${p_short}→${e_short}"
+                badge_label="Orchestrator · ⚡Planner ${p_full} → Executor ${e_full}"
             fi
         elif [ -n "$planner_model" ]; then
-            p_short=$(format_agy_model_name "$planner_model" 1)
-            badge_label="Orch·${p_short}"
+            p_full=$(format_agy_model_full_name "$planner_model")
+            badge_label="Orchestrator · Planner ${p_full}"
         elif [ -n "$executor_model" ]; then
-            e_short=$(format_agy_model_name "$executor_model" 1)
-            badge_label="Orch→⚡${e_short}"
+            e_full=$(format_agy_model_full_name "$executor_model")
+            badge_label="Orchestrator · Executor ${e_full}"
         elif [ -n "$model_display" ] && [ "$model_display" != "null" ]; then
-            badge_label=$(format_agy_model_name "$model_display" 0)
+            badge_label=$(format_agy_model_full_name "$model_display")
         elif [ -n "$model_id" ] && [ "$model_id" != "null" ]; then
-            badge_label=$(format_agy_model_name "$model_id" 0)
+            badge_label=$(format_agy_model_full_name "$model_id")
         else
-            badge_label="Orch"
+            badge_label="Orchestrator"
         fi
     else
         raw_model=""
@@ -297,7 +372,7 @@ render_agy_model_badge() {
 render_agy_statusline() {
     local display_dir context_percentage cache_hit_str git_compact tool_stats quota_str
     local GRAY RESET SEP input_tokens_formatted output_tokens_formatted context_color context_bar
-    local section_dir line1 section_model section_context section_tokens section_time line2
+    local section_dir line1 section_model section_context section_tokens section_time line2 stats_suffix
 
     display_dir="$display_identifier"
     if [ "$display_dir" = "null" ] || [ -z "$display_dir" ]; then
@@ -349,12 +424,18 @@ render_agy_statusline() {
     section_tokens="\\033[0;90mIn:\\033[0;32m${input_tokens_formatted} \\033[0;90mOut:\\033[0;33m${output_tokens_formatted}${RESET}${cache_hit_str}"
     section_time="\\033[0;34m${runtime}${RESET}"
 
-    line2="${section_model} ${SEP} ${section_context} ${SEP} ${section_tokens} ${SEP} ${section_time}"
-    if [ "$tools_mode" = "simple" ]; then
-        line2="${line2} ${SEP} ${GRAY}Tools:\\033[1;33m${tool_calls}${RESET}"
+    printf "%b\n" "$line1"
+    stats_suffix=""
+    if [ -n "$runtime" ]; then
+        stats_suffix=" ${SEP} ${section_time}"
+    fi
+    if [ "$tools_mode" = "simple" ] && [ "${tool_calls_known:-0}" -eq 1 ]; then
+        stats_suffix="${stats_suffix} ${SEP} ${GRAY}Tools:\\033[1;33m${tool_calls}${RESET}"
     fi
 
-    printf "%b\n" "$line1" "$line2"
+    line2="${section_model} ${SEP} ${section_context} ${SEP} ${section_tokens}${stats_suffix}"
+
+    printf "%b\n" "$line2"
 
     if [ -n "$tool_stats" ]; then
         printf "%b\n" "🔧 ${tool_stats}"

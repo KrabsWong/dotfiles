@@ -1,6 +1,7 @@
 # 输入：逐行 AGY transcript.jsonl（经 jq -n -R 传入，fromjson? 自动跳过未写完的残缺行）。
 # 输出 TSV：total_input, total_output, total_cached, usage_count, tool_calls,
-#           first_epoch, last_epoch, planner_model, executor_model, latest_model, active_role。
+#           tool_calls_known, first_epoch, last_epoch, planner_model, executor_model,
+#           latest_model, active_role。
 
 def is_plan_reset:
   (.type == "USER_INPUT") or
@@ -66,6 +67,7 @@ def nv($v):
 
 # 3. 工具调用次数
 ([$all[] | select(.source == "MODEL") | (.tool_calls // []) | length] | add // 0) as $tool_calls |
+([$all[] | select(.source == "MODEL") | select(has("tool_calls"))] | length > 0) as $tool_calls_known |
 
 # 4. 会话时间戳（ISO 8601 字符串，去除毫秒后转 epoch）
 [$all[] | select(.created_at != null and (.created_at | type) == "string" and (.created_at | length) > 0)
@@ -79,6 +81,7 @@ def nv($v):
   $total_cached,
   $usage_count,
   $tool_calls,
+  (if $tool_calls_known then 1 else 0 end),
   $first_epoch,
   $last_epoch,
   nv($phase.planner),

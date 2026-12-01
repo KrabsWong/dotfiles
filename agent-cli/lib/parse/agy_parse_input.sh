@@ -31,10 +31,11 @@ agy_parse_input() {
     quota_w_reset=""
     is_orchestrator=0
 
-    runtime="0s"
+    runtime=""
     input_tokens=0
     output_tokens=0
     tool_calls=0
+    tool_calls_known=0
     tool_names=""
     transcript_has_usage=0
     planner_model=""
@@ -121,7 +122,7 @@ agy_parse_input() {
         *) is_orchestrator=0 ;;
     esac
 
-    # 构建 project/dir 双层路径标识（与 lib/parse_input.sh 保持一致）
+    # 构建 project/dir 双层路径标识（与 lib/parse/parse_input.sh 保持一致）
     dir_name=$(basename "$current_dir" 2>/dev/null || echo "unknown")
     project_name=""
     if [ -n "$current_dir" ] && [ "$current_dir" != "null" ] && [ "$current_dir" != "unknown" ]; then

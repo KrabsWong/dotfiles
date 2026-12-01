@@ -120,10 +120,23 @@ claude-sonnet-4-6 │ ████░░░░ 42% │ In:50.00K Out:3.00K Cache
 
 - **数据合规性**：仅解析 `agy` 通过 `stdin` 传入的官方 `statusLine` JSON 负载，以及其中指定的 `transcript_path`（`transcript.jsonl`）；不探测 `ps`/`lsof`/loopback 端口或 CSRF token，也不读取内部 SQLite `.db` 文件。
 - **Orchestrator Planner / Executor 模型展示**：通过解析 `transcript.jsonl` 中 `source == "MODEL"` 记录的 `.model` 及 `exit_plan_mode` / `USER_INPUT` / `[plan review]` 阶段切换：
-  - 规划中（仅见 Planner）：`Orch·4-Neon(M)`
-  - 执行中（Planner 已移交 Executor）：`4-Neon(M)→⚡4-Hydrogen(H)`
-  - 复核/重规划（切回 Planner）：`◆4-Neon(M)→4-Hydrogen(H)`
-- **官方 Quota**：当 `stdin` 包含 `.quota` 时在第一行右侧展示对应模型的 `5h` / `W` 剩余额度（可用 `--no-quota` 关闭）。
+  - 规划中（仅见 Planner）：`Orchestrator · Planner Gemini 4 Neon (Medium)`
+  - 执行中（Planner 已移交 Executor）：`Orchestrator · Planner Gemini 4 Neon (Medium) → ⚡Executor Gemini 4 Hydrogen (High)`
+  - 复核/重规划（切回 Planner）：`Orchestrator · ⚡Planner Gemini 4 Neon (Medium) → Executor Gemini 4 Hydrogen (High)`
+- **模型信息完整展示**：Orchestrator 模式不再压缩为 `Orch·Neon`，而是展示 Planner / Executor 的完整模型名与思考强度（如 `Medium` / `High`）。
+- **官方 Quota**：当 `stdin` 包含 `.quota` 时在第一行右侧展示对应模型的 `5h` / `W` 剩余额度，百分比保留两位小数（可用 `--no-quota` 关闭）。
+- **未知数据隐藏**：当 transcript 无法识别工具调用或会话时间时，不展示对应字段，避免显示误导性的 `Tools: 0` 或 `0s`。
+- **Executor 数据来源**：`settings.json` 默认只持久化非默认配置，默认 Executor 通常不会写入；实际执行模型以 `transcript.jsonl` 中每条 `source == "MODEL"` 记录的 `.model` 为准。
+
+读取当前会话实际模型的命令：
+
+```bash
+jq -r 'select(.source == "MODEL") |
+  [.created_at, .model, ([.tool_calls[]?.name] | join(","))] | @tsv' \
+  "$transcript_path"
+```
+
+`model` 字段会直接出现 `gemini-4-neon-medium`、`gemini-4-hydrogen-high` 等 ID；`exit_plan_mode` 表示 Planner 移交给 Executor，`enter_plan_mode` 表示 Executor 交回 Planner。会话数据库 `conversations/<conversation_id>.db` 的 `gen_metadata` 也能读到完整展示名（如 `Gemini 4 Hydrogen (High)`），但属于内部 protobuf 结构，statusline 不依赖它。
 
 在 `~/.gemini/antigravity-cli/settings.json` 中启用（二选一）：
 
@@ -167,16 +180,21 @@ agent-cli/
 ├── agy-statusline.sh          # Antigravity CLI (agy) 主入口
 ├── README.md
 └── lib/
-    ├── format.sh              # 格式化工具函数（纯函数，无副作用）
-    ├── parse_input.sh         # 从 stdin 解析 JSON 输入
-    ├── parse_transcript.sh    # 日志发现、调用解析、准备统计结果
-    ├── transcript.jq          # transcript 解析与聚合规则
-    ├── git_info.sh            # 检测 git 仓库状态
-    ├── render.sh              # 组装并输出两到三行状态栏
-    ├── agy_parse_input.sh     # 解析 agy 官方 stdin JSON（含 quota）
-    ├── agy_parse_transcript.sh# 解析 agy transcript.jsonl 调度与回退
-    ├── agy_transcript.jq      # agy 模型角色（Planner/Executor）与用量聚合
-    └── agy_render.sh          # agy 状态栏展示层（含 Orchestrator 徽章与额度）
+    ├── format/
+    │   └── format.sh          # 格式化工具函数（纯函数，无副作用）
+    ├── parse/
+    │   ├── parse_input.sh     # 从 stdin 解析 JSON 输入
+    │   ├── parse_transcript.sh# 日志发现、调用解析、准备统计结果
+    │   ├── agy_parse_input.sh # 解析 agy 官方 stdin JSON（含 quota）
+    │   └── agy_parse_transcript.sh # 解析 agy transcript.jsonl 调度与回退
+    ├── render/
+    │   ├── render.sh          # 组装并输出两到三行状态栏
+    │   └── agy_render.sh      # agy 状态栏展示层（含 Orchestrator 徽章与额度）
+    ├── git/
+    │   └── git_info.sh        # 检测 git 仓库状态
+    └── jq/
+        ├── transcript.jq      # transcript 解析与聚合规则
+        └── agy_transcript.jq  # agy 模型角色（Planner/Executor）与用量聚合
 ```
 
 ---
@@ -189,7 +207,7 @@ agent-cli/
 
 ```bash
 parse_input
-parse_transcript "$SCRIPT_DIR/lib/transcript.jq"
+parse_transcript "$SCRIPT_DIR/lib/jq/transcript.jq"
 prepare_usage
 collect_git_info
 render_statusline
@@ -201,7 +219,7 @@ render_statusline
 
 ---
 
-### `lib/format.sh`
+### `lib/format/format.sh`
 
 纯函数，无副作用，无外部依赖。
 
@@ -216,7 +234,7 @@ render_statusline
 
 ---
 
-### `lib/parse_input.sh`
+### `lib/parse/parse_input.sh`
 
 调用 `parse_input` 时从 **stdin** 读取 JSON，单次 `jq` 调用提取 10 个字段：
 
@@ -234,9 +252,9 @@ render_statusline
 
 ---
 
-### `lib/parse_transcript.sh` / `lib/transcript.jq`
+### `lib/parse/parse_transcript.sh` / `lib/jq/transcript.jq`
 
-`parse_transcript <jq_program>` 负责发现日志文件、调用 jq 和接收结果；较长的聚合程序通过 `jq -f` 从 `transcript.jq` 加载。
+`parse_transcript <jq_program>` 负责发现日志文件、调用 jq 和接收结果；较长的聚合程序通过 `jq -f` 从 `lib/jq/transcript.jq` 加载。
 
 解析 `.jsonl` 格式的会话记录文件，兼容两种格式：
 
@@ -259,7 +277,7 @@ render_statusline
 
 ---
 
-### `lib/git_info.sh`
+### `lib/git/git_info.sh`
 
 调用 `collect_git_info` 检测工作目录的 git 状态，输出变量：
 
@@ -270,7 +288,7 @@ render_statusline
 
 ---
 
-### `lib/render.sh`
+### `lib/render/render.sh`
 
 `render_statusline` 组装并输出两到三行状态栏；`render_model_badge` 负责模型徽章，`format_tool_summary` 负责工具明细折叠。配色、ANSI 序列、圆角字符和展示规则保持原样。
 

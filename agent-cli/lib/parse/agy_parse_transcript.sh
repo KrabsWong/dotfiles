@@ -6,9 +6,10 @@
 agy_parse_transcript() {
     local jq_program=$1 jq_output
     local transcript_cached usage_count first_epoch last_epoch total_duration
-    local raw_planner raw_executor raw_latest raw_role
+    local raw_tools_known raw_planner raw_executor raw_latest raw_role
 
     transcript_has_usage=0
+    tool_calls_known=0
     tool_names=""
 
     if [ -z "$transcript_path" ] || [ "$transcript_path" = "null" ] || [ ! -f "$transcript_path" ]; then
@@ -20,9 +21,10 @@ agy_parse_transcript() {
         return 0
     fi
 
-    IFS=$'\t' read -r input_tokens output_tokens transcript_cached usage_count tool_calls \
+    IFS=$'\t' read -r input_tokens output_tokens transcript_cached usage_count tool_calls raw_tools_known \
         first_epoch last_epoch raw_planner raw_executor raw_latest raw_role <<< "$jq_output"
 
+    [ "$raw_tools_known" = "1" ] && tool_calls_known=1
     [ "$raw_planner" != "-" ] && planner_model="$raw_planner"
     [ "$raw_executor" != "-" ] && executor_model="$raw_executor"
     [ "$raw_latest" != "-" ] && latest_model="$raw_latest"
@@ -40,7 +42,7 @@ agy_parse_transcript() {
         fi
     fi
 
-    if [ "$tools_mode" = "full" ] && [ "${tool_calls:-0}" -gt 0 ] 2>/dev/null; then
+    if [ "$tools_mode" = "full" ] && [ "$tool_calls_known" -eq 1 ] && [ "${tool_calls:-0}" -gt 0 ] 2>/dev/null; then
         tool_names=$(jq -r -R 'fromjson? | select(type == "object" and .source == "MODEL") | (.tool_calls // [])[] | .name // empty' "$transcript_path" 2>/dev/null)
     fi
 

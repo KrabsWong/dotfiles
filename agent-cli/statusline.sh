@@ -2,11 +2,11 @@
 # CodeBuddy / Claude Code 状态栏：加载函数后，按顺序采集、准备并渲染。
 
 SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
-source "$SCRIPT_DIR/lib/format.sh"
-source "$SCRIPT_DIR/lib/parse_input.sh"
-source "$SCRIPT_DIR/lib/parse_transcript.sh"
-source "$SCRIPT_DIR/lib/git_info.sh"
-source "$SCRIPT_DIR/lib/render.sh"
+source "$SCRIPT_DIR/lib/format/format.sh"
+source "$SCRIPT_DIR/lib/parse/parse_input.sh"
+source "$SCRIPT_DIR/lib/parse/parse_transcript.sh"
+source "$SCRIPT_DIR/lib/git/git_info.sh"
+source "$SCRIPT_DIR/lib/render/render.sh"
 
 main() {
     # Bash 动态作用域：各阶段共享这些结果变量，模块内部的中间值使用 local。
@@ -27,7 +27,7 @@ main() {
     done
 
     parse_input
-    parse_transcript "$SCRIPT_DIR/lib/transcript.jq"
+    parse_transcript "$SCRIPT_DIR/lib/jq/transcript.jq"
     prepare_usage
     collect_git_info
     render_statusline

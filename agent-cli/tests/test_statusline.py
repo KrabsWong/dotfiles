@@ -90,7 +90,7 @@ class StatuslineTests(unittest.TestCase):
 trap ':' EXIT
 before=$(trap -p EXIT)
 current_dir=sentinel
-for module in format parse_input parse_transcript git_info render; do
+for module in format/format parse/parse_input parse/parse_transcript git/git_info render/render; do
     source "$1/lib/$module.sh"
 done
 [ "$(trap -p EXIT)" = "$before" ] || exit 1
@@ -108,10 +108,10 @@ cat
             with self.subTest(dirty=dirty):
                 result = subprocess.run(
                     ["/bin/bash", "-c", '''
-source "$1/lib/format.sh"
-source "$1/lib/parse_input.sh"
-source "$1/lib/parse_transcript.sh"
-source "$1/lib/render.sh"
+source "$1/lib/format/format.sh"
+source "$1/lib/parse/parse_input.sh"
+source "$1/lib/parse/parse_transcript.sh"
+source "$1/lib/render/render.sh"
 parse_input
 workbuddy_usage=0
 prepare_usage
