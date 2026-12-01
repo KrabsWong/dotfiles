@@ -114,6 +114,44 @@ claude-sonnet-4-6 │ ████░░░░ 42% │ In:50.00K Out:3.00K Cache
 
 恢复默认简化模式时，删除命令末尾的 `--tools=full`，或改为 `--tools=simple`。
 
+### Antigravity CLI (`agy-statusline.sh`)
+
+针对 **Antigravity CLI (`agy`)** 提供专用入口 `agy-statusline.sh`，沿用同一套胶囊进度条、模型徽章和配色风格，且**仅读取官方公开数据渠道**：
+
+- **数据合规性**：仅解析 `agy` 通过 `stdin` 传入的官方 `statusLine` JSON 负载，以及其中指定的 `transcript_path`（`transcript.jsonl`）；不探测 `ps`/`lsof`/loopback 端口或 CSRF token，也不读取内部 SQLite `.db` 文件。
+- **Orchestrator Planner / Executor 模型展示**：通过解析 `transcript.jsonl` 中 `source == "MODEL"` 记录的 `.model` 及 `exit_plan_mode` / `USER_INPUT` / `[plan review]` 阶段切换：
+  - 规划中（仅见 Planner）：`Orch·4-Neon(M)`
+  - 执行中（Planner 已移交 Executor）：`4-Neon(M)→⚡4-Hydrogen(H)`
+  - 复核/重规划（切回 Planner）：`◆4-Neon(M)→4-Hydrogen(H)`
+- **官方 Quota**：当 `stdin` 包含 `.quota` 时在第一行右侧展示对应模型的 `5h` / `W` 剩余额度（可用 `--no-quota` 关闭）。
+
+在 `~/.gemini/antigravity-cli/settings.json` 中启用（二选一）：
+
+**方式一：通过软链接 + `settings.json` 配置**
+
+1. 创建软链接：
+   ```bash
+   ln -sf /path/to/agent-cli/agy-statusline.sh ~/.gemini/antigravity-cli/agy-statusline.sh
+   ```
+2. 在 `~/.gemini/antigravity-cli/settings.json` 中添加 `statusLine` 配置（支持附加 `--tools=full`、`--no-quota`）：
+   ```json
+   {
+     "statusLine": {
+       "type": "command",
+       "command": "~/.gemini/antigravity-cli/agy-statusline.sh",
+       "enabled": true
+     }
+   }
+   ```
+
+**方式二：在 `agy` 终端内通过 `/statusline` 命令直接启用**
+
+```text
+/statusline ~/.gemini/antigravity-cli/agy-statusline.sh
+```
+
+> 常用控制命令：`/statusline` 开关状态栏、`/statusline enable` 重新启用、`/statusline delete` 恢复默认状态栏。
+
 ### 注意事项
 
 - 若脚本通过**符号链接**调用，主入口已使用 `readlink -f` 解析真实路径，`lib/` 模块可被正确找到，无需特殊处理。
@@ -125,7 +163,8 @@ claude-sonnet-4-6 │ ████░░░░ 42% │ In:50.00K Out:3.00K Cache
 
 ```
 agent-cli/
-├── statusline.sh              # 主入口、模式参数与显式调用流程
+├── statusline.sh              # CodeBuddy / Claude Code 主入口
+├── agy-statusline.sh          # Antigravity CLI (agy) 主入口
 ├── README.md
 └── lib/
     ├── format.sh              # 格式化工具函数（纯函数，无副作用）
@@ -133,7 +172,11 @@ agent-cli/
     ├── parse_transcript.sh    # 日志发现、调用解析、准备统计结果
     ├── transcript.jq          # transcript 解析与聚合规则
     ├── git_info.sh            # 检测 git 仓库状态
-    └── render.sh              # 组装并输出两到三行状态栏
+    ├── render.sh              # 组装并输出两到三行状态栏
+    ├── agy_parse_input.sh     # 解析 agy 官方 stdin JSON（含 quota）
+    ├── agy_parse_transcript.sh# 解析 agy transcript.jsonl 调度与回退
+    ├── agy_transcript.jq      # agy 模型角色（Planner/Executor）与用量聚合
+    └── agy_render.sh          # agy 状态栏展示层（含 Orchestrator 徽章与额度）
 ```
 
 ---
