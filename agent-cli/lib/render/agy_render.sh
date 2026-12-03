@@ -308,8 +308,53 @@ format_agy_tool_summary() {
     return 0
 }
 
+# 从显式 effort 值或模型名/ID 中提取并规范化思考强度标签（如 Low / Medium / High / Extra）
+format_agy_effort() {
+    local explicit_effort=$1
+    local raw_model=${2:-}
+    local fallback_model=${3:-}
+    local transcript_model=${4:-}
+
+    LC_ALL=C awk -v exp_eff="$explicit_effort" -v m1="$raw_model" -v m2="$fallback_model" -v m3="$transcript_model" '
+    function cap(w) {
+        return toupper(substr(w, 1, 1)) tolower(substr(w, 2))
+    }
+    function norm_effort(e) {
+        gsub(/^[ \t]+|[ \t]+$/, "", e)
+        e = tolower(e)
+        if (e == "" || e == "null") return ""
+        if (e == "xhigh" || e == "extra") return "Extra"
+        return cap(e)
+    }
+    function extract_from_model(s,    low, e) {
+        gsub(/^[ \t]+|[ \t]+$/, "", s)
+        if (s == "" || s == "null") return ""
+        low = tolower(s)
+        if (match(low, /[ \t]*\(thinking\)[ \t]*$/)) {
+            s = substr(s, 1, RSTART - 1)
+            low = tolower(s)
+        }
+        e = ""
+        if (match(low, /[ \-_]*\((low|medium|high|xhigh|extra|max)\)[ \t]*$/)) {
+            e = substr(low, RSTART, RLENGTH)
+            gsub(/^.*\(|\).*$/, "", e)
+        } else if (match(low, /[ \-_]+(low|medium|high|xhigh|extra|max)[ \t]*$/)) {
+            e = substr(low, RSTART, RLENGTH)
+            gsub(/^[ \-_]+|[ \t]+$/, "", e)
+        }
+        return norm_effort(e)
+    }
+    BEGIN {
+        res = norm_effort(exp_eff)
+        if (res == "") res = extract_from_model(m1)
+        if (res == "") res = extract_from_model(m2)
+        if (res == "") res = extract_from_model(m3)
+        if (res != "") print res
+    }'
+}
+
 render_agy_model_badge() {
-    local badge_label p_full e_full raw_model
+    local badge_label p_full e_full raw_model effort_label
     local badge_bg badge_cap badge_fg badge_seed badge_emoji section_model
     local -a badge_emojis
 
@@ -330,8 +375,12 @@ render_agy_model_badge() {
             badge_label="Orchestrator · Executor ${e_full}"
         elif [ -n "$model_display" ] && [ "$model_display" != "null" ]; then
             badge_label=$(format_agy_model_full_name "$model_display")
+            effort_label=$(format_agy_effort "$model_effort" "$model_display" "$model_id")
+            [ -n "$effort_label" ] && badge_label="${badge_label} · ${effort_label}"
         elif [ -n "$model_id" ] && [ "$model_id" != "null" ]; then
             badge_label=$(format_agy_model_full_name "$model_id")
+            effort_label=$(format_agy_effort "$model_effort" "$model_id")
+            [ -n "$effort_label" ] && badge_label="${badge_label} · ${effort_label}"
         else
             badge_label="Orchestrator"
         fi
@@ -347,6 +396,10 @@ render_agy_model_badge() {
             raw_model="agent"
         fi
         badge_label=$(format_agy_model_name "$raw_model" 0)
+        effort_label=$(format_agy_effort "$model_effort" "$raw_model" "$model_id" "$latest_model")
+        if [ -n "$effort_label" ]; then
+            badge_label="${badge_label} · ${effort_label}"
+        fi
     fi
 
     case "${COLORTERM:-}" in

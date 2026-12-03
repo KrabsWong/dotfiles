@@ -103,6 +103,25 @@ class AgyStatuslineTests(unittest.TestCase):
         self.assertIn("⚡Planner Gemini 4 Neon (Medium)", output)
         self.assertIn("Executor Gemini 4 Hydrogen (High)", output)
 
+    def test_non_orchestrator_shows_thinking_effort(self):
+        out_from_name = self.run_statusline(
+            [{"source": "MODEL", "model": "gemini-4-hydrogen-medium"}],
+            model={"display_name": "Gemini 4 Hydrogen (Medium)", "id": "gemini-4-hydrogen"},
+        )
+        self.assertIn("Gemini-4-Hydrogen(M) · Medium", out_from_name)
+
+        out_from_field = self.run_statusline(
+            [],
+            model={"display_name": "Gemini 4 Hydrogen", "id": "gemini-4-hydrogen", "effort": "high"},
+        )
+        self.assertIn("Gemini-4-Hydrogen · High", out_from_field)
+
+        out_from_transcript = self.run_statusline(
+            [{"source": "MODEL", "model": "gemini-4-hydrogen-medium"}],
+            model={"display_name": "Gemini 4 Hydrogen", "id": "gemini-4-hydrogen"},
+        )
+        self.assertIn("Gemini-4-Hydrogen · Medium", out_from_transcript)
+
 
 if __name__ == "__main__":
     unittest.main()
