@@ -9,6 +9,7 @@ Personal configuration files for development environment.
 ── brew/          # Homebrew packages
 ── kitty/         # Kitty terminal config
 ── nvim/          # Neovim (LazyVim)
+── rex/           # Rex terminal config
 ── tmux/          # Tmux config
 ── zshrc/         # Zsh config
 ── codebuddy/     # CodeBuddy statusline
@@ -22,6 +23,13 @@ Terminal emulator with themes (Dracula, Tokyo Night) and custom keymaps.
 
 ### Neovim
 LazyVim-based setup with LSP, fuzzy finding, and UI enhancements.
+
+### Rex
+Rex terminal config in `rex/init.lua`. When lanegraph is installed (found via
+`LANEGRAPH_BIN`, `PATH`, or common install locations), `Option+Command+G`
+toggles a centered floating lanegraph pane in the current tab. Without
+lanegraph installed, the config still loads cleanly and simply skips the
+shortcut.
 
 ### Tmux
 Mouse support, status bar styling, and Kitty-style split shortcuts (`d`/`D`).
@@ -47,6 +55,8 @@ Real-time session stats with token usage, git info, and tool counts.
 # Symlink configs
 ln -s ~/dotfiles/kitty ~/.config/kitty
 ln -s ~/dotfiles/nvim ~/.config/nvim
+mkdir -p ~/.config/rex
+ln -sfn ~/dotfiles/rex/init.lua ~/.config/rex/init.lua
 ln -s ~/dotfiles/tmux/tmux.conf ~/.config/tmux/tmux.conf
 ln -s ~/dotfiles/zshrc/zshrc.conf ~/.zshrc
 chmod +x ~/dotfiles/codebuddy/statusline.sh
