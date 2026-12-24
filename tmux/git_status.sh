@@ -14,8 +14,16 @@ if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
         dirty="*"
     fi
     
-    # 输出格式:  master* (使用 git 分支图标)
-    echo "#[fg=#c099ff] ${branch}${dirty} #[fg=#444444]|"
+    # 区分主仓库与 linked worktree（两者 git-dir 与 common-dir 不同）
+    git_dir=$(git rev-parse --path-format=absolute --git-dir 2>/dev/null)
+    common_dir=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+    worktree_prefix=""
+    if [ -n "$git_dir" ] && [ "$git_dir" != "$common_dir" ]; then
+        worktree_prefix="#[fg=#ff9e64,bold]wt #[fg=#c099ff]"
+    fi
+
+    # 输出格式:  master* (使用 git 分支图标)，worktree 带 wt 前缀
+    echo "#[fg=#c099ff]${worktree_prefix} ${branch}${dirty} #[fg=#444444]|"
 else
     echo ""
 fi

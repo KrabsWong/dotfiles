@@ -95,7 +95,7 @@ render_model_badge() {
 }
 
 render_statusline() {
-    local display_dir context_percentage cache_hit_str git_compact tool_stats
+    local display_dir context_percentage cache_hit_str git_compact wt_prefix tool_stats
     local GRAY RESET SEP input_tokens_formatted output_tokens_formatted context_color context_bar
     local section_dir section_model section_context section_tokens section_time line2
 
@@ -119,10 +119,12 @@ render_statusline() {
     # --- Git 显示 ---
     git_compact=""
     if [ -n "$branch" ]; then
+        wt_prefix=""
+        [ "${is_worktree:-0}" -eq 1 ] && wt_prefix=" \\033[0;35m[wt]\\033[0m"
         if [ "$git_is_dirty" -eq 1 ]; then
-            git_compact=" \\033[0;33m(${branch}*)\\033[0m"
+            git_compact="${wt_prefix} \\033[0;33m(${branch}*)\\033[0m"
         else
-            git_compact=" \\033[0;32m(${branch})\\033[0m"
+            git_compact="${wt_prefix} \\033[0;32m(${branch})\\033[0m"
         fi
     fi
 

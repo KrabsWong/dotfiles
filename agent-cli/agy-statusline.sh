@@ -15,7 +15,7 @@ main() {
     local agent_state cycle_mode quota_5h_rem quota_5h_reset quota_w_rem quota_w_reset is_orchestrator
     local runtime input_tokens output_tokens tool_calls tool_calls_known tool_names transcript_has_usage cache_hit_pct
     local planner_model executor_model latest_model active_role
-    local branch git_is_dirty
+    local branch git_is_dirty is_worktree
 
     tools_mode=simple
     show_quota=1

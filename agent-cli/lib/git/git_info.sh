@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# collect_git_info: 读取 current_dir，设置 branch 和 git_is_dirty。
+# collect_git_info: 读取 current_dir，设置 branch、git_is_dirty 和 is_worktree。
 
 collect_git_info() {
-    local git_work_dir dirty_status
+    local git_work_dir dirty_status git_dir common_dir
 
     branch=""
     git_is_dirty=0
+    is_worktree=0
 
     # 确定工作目录
     git_work_dir="$current_dir"
@@ -21,6 +22,12 @@ collect_git_info() {
 
     dirty_status=$(git -C "$git_work_dir" status --porcelain 2>/dev/null)
     [ -n "$dirty_status" ] && git_is_dirty=1
+
+    git_dir=$(git -C "$git_work_dir" rev-parse --path-format=absolute --git-dir 2>/dev/null)
+    common_dir=$(git -C "$git_work_dir" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+    if [ -n "$git_dir" ] && [ "$git_dir" != "$common_dir" ]; then
+        is_worktree=1
+    fi
 
     return 0
 }

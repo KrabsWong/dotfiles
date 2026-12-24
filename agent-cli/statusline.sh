@@ -14,7 +14,7 @@ main() {
     local context_used_pct context_input_tokens context_output_tokens
     local cache_read_tokens cache_creation_tokens total_duration_ms
     local input_tokens output_tokens tool_calls runtime workbuddy_usage tool_names cache_hit_pct
-    local branch git_is_dirty arg
+    local branch git_is_dirty is_worktree arg
 
     # 工具展示默认简化；通过启动参数切换为完整明细。
     tools_mode=simple
