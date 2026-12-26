@@ -13,6 +13,8 @@ Personal configuration files for development environment.
 ── tmux/          # Tmux config
 ── zshrc/         # Zsh config
 ── codebuddy/     # CodeBuddy statusline
+── opencode/      # OpenCode multi-agent workflow (rules, precheck, base schema & sync)
+── antigravity/   # Antigravity cross-harness rules
 ── utils/         # Utility scripts
 ```
 
@@ -42,6 +44,14 @@ Run `brew bundle install --file=brew/Brewfile` to install packages.
 
 ### CodeBuddy Statusline
 Real-time session stats with token usage, git info, and tool counts.
+
+### OpenCode & Antigravity Multi-Agent Workflow
+Dual-mode OpenCode setup (`chief` coordinator with stripped write/shell/search/MCP tools vs `build` solo mode, plus Depth-1 `headless-worker`, zero-token `precheck.sh`, and four-part delegation rules) synced safely without secrets or machine-specific providers/MCPs.
+
+```bash
+# Symlink rules/scripts and deep-merge opencode.base.json into ~/.config/opencode/opencode.json
+bash ~/Personal/dotfiles/opencode/sync.sh
+```
 
 ## Installation
 
