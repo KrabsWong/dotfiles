@@ -58,8 +58,10 @@ ln -s ~/dotfiles/nvim ~/.config/nvim
 mkdir -p ~/.config/rex
 ln -sfn ~/dotfiles/rex/init.lua ~/.config/rex/init.lua
 ln -s ~/dotfiles/tmux/tmux.conf ~/.config/tmux/tmux.conf
-ln -s ~/dotfiles/zshrc/zshrc.conf ~/.zshrc
 chmod +x ~/dotfiles/codebuddy/statusline.sh
+
+# Source zsh config directly from local ~/.zshrc (run inside the dotfiles repo; avoids symlink pollution by CLI installers)
+printf '\nexport DOTFILES="%s"\n[[ -f "$DOTFILES/zshrc/zshrc.conf" ]] && source "$DOTFILES/zshrc/zshrc.conf"\n' "$PWD" >> ~/.zshrc
 ```
 
 ---
