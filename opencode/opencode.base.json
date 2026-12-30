@@ -161,6 +161,11 @@
       "steps": 25,
       "permissions": [
         {
+          "action": "external_directory",
+          "resource": "~/.local/share/agent-blackboard/**",
+          "effect": "allow"
+        },
+        {
           "action": "subagent",
           "resource": "*",
           "effect": "deny"
@@ -168,7 +173,7 @@
       ]
     },
     "coder": {
-      "description": "纯代码读写执行子 agent：主 agent 定好明确方案后，执行多文件编码实现、补埋点/日志、批量重构或写排查脚本（禁 MCP/skills，低底噪）；收口前须运行 bash ~/.config/opencode/scripts/precheck.sh，并只返回 ≤800 字改动摘要与机检结果",
+      "description": "纯代码读写执行子 agent：主 agent 定好明确方案后，执行多文件编码实现、补埋点/日志、批量重构或写排查脚本（禁 MCP/skills，低底噪）；收口前须运行 bash ~/.local/bin/agent-precheck，并只返回 ≤800 字改动摘要与机检结果",
       "mode": "subagent",
       "steps": 35,
       "permissions": [
@@ -244,6 +249,11 @@
       "mode": "subagent",
       "steps": 18,
       "permissions": [
+        {
+          "action": "external_directory",
+          "resource": "~/.local/share/agent-blackboard/**",
+          "effect": "allow"
+        },
         {
           "action": "edit",
           "resource": "*",

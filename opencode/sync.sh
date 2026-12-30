@@ -28,7 +28,7 @@ link_file() {
   echo "Linked: $dst -> $src"
 }
 
-chmod +x "$DOTFILES_DIR/opencode/scripts/precheck.sh" 2>/dev/null || true
+chmod +x "$DOTFILES_DIR/opencode/scripts/precheck.sh" "$DOTFILES_DIR/opencode/scripts/bb-init.sh" "$DOTFILES_DIR/opencode/backup.sh" 2>/dev/null || true
 
 # 1. Symlink rules & scripts
 link_file "$DOTFILES_DIR/opencode/AGENTS.md" "$OPENCODE_HOME/AGENTS.md"
@@ -36,6 +36,21 @@ link_file "$DOTFILES_DIR/opencode/rules/delegate.md" "$OPENCODE_HOME/rules/deleg
 link_file "$DOTFILES_DIR/opencode/rules/delegate-detail.md" "$OPENCODE_HOME/rules/delegate-detail.md"
 link_file "$DOTFILES_DIR/opencode/scripts/precheck.sh" "$OPENCODE_HOME/scripts/precheck.sh"
 link_file "$DOTFILES_DIR/antigravity/rules/opencode-coding.md" "$ANTIGRAVITY_RULES_DIR/opencode-coding.md"
+
+# 1b. Persistent blackboard directory & proxy-safe helper binaries (no symlinks, no "opencode" in path)
+BLACKBOARD_DIR="$HOME/.local/share/agent-blackboard/oc"
+LOCAL_BIN="$HOME/.local/bin"
+if [ "$DRY_RUN" -eq 1 ]; then
+  echo "[dry-run] mkdir -p $BLACKBOARD_DIR $LOCAL_BIN"
+  echo "[dry-run] install -m 755 $DOTFILES_DIR/opencode/scripts/precheck.sh $LOCAL_BIN/agent-precheck"
+  echo "[dry-run] install -m 755 $DOTFILES_DIR/opencode/scripts/bb-init.sh $LOCAL_BIN/agent-bb-init"
+else
+  mkdir -p "$BLACKBOARD_DIR" "$LOCAL_BIN"
+  install -m 755 "$DOTFILES_DIR/opencode/scripts/precheck.sh" "$LOCAL_BIN/agent-precheck"
+  install -m 755 "$DOTFILES_DIR/opencode/scripts/bb-init.sh" "$LOCAL_BIN/agent-bb-init"
+  echo "Installed: $LOCAL_BIN/agent-precheck, $LOCAL_BIN/agent-bb-init"
+  echo "Ensured:   $BLACKBOARD_DIR"
+fi
 
 # 2. Deep-merge opencode.base.json into ~/.config/opencode/opencode.json
 BASE_JSON="$DOTFILES_DIR/opencode/opencode.base.json"
